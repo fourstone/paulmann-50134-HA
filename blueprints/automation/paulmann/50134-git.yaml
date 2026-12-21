@@ -1,5 +1,5 @@
 blueprint:
-  name: Paulmann 501.34 GIT — lights and dimming
+  name: Paulmann 501.34 Git — lights and dimming
   description: >
     Maps the observed Paulmann 501.34 ZHA events to one light:
     endpoint 1 on/off, endpoint 2 hold to dim up/down.
