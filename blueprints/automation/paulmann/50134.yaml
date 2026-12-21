@@ -1,320 +1,196 @@
 blueprint:
-  name: Paulmann 4 Button Wall Switch  
-  description: >-
-    Create automations for the four-button Paulmann wall switch. This blueprint 
-    only supports ZHA. If you dim up while the light is off, it will turn on at the minimum
-    brightness you selected. If you dim it all the way down, it will stop dimming when it reaches 
-    the minimum brightness.
+  name: Paulmann 501.34 — lights and dimming
+  description: >
+    Maps the observed Paulmann 501.34 ZHA events to one light:
+    endpoint 1 on/off, endpoint 2 hold to dim up/down.
   domain: automation
   input:
-    paulmann_switch:
-      name: Paulmann Switch
-      description: Select the Switch
+    switch:
+      name: Paulmann switch
+      description: Select the desired Paulmann Switch
       selector:
         device:
           filter:
             - integration: zha
-              model: '501.34'
-    light_left:
-      name: Left Buttons
-      description: >-
-        Select the lights to be controlled via the buttons on the left
-        side of the switch. If you want to control multiple lights, you must
-        create a ZHA group.
+              model: "501.34"
+    light:
+      name: Light
       selector:
         entity:
-          domain:
-            - light
-    light_right:
-      name: Right Buttons
-      description: >-
-        Select the lights to be controlled via the buttons on the right
-        side of the switch. If you want to control multiple lights, you must
-        create a ZHA group.
-      selector:
-        entity:
-          domain:
-            - light
-    brightness_step_percent:
-      name: Brightness Step Size
-      description: >-
-        How much the brightness of the light will change in each step during dimming (in %).
-        Default: 5
-      default: 5
+          domain: light
+          
+    switch_on_brightness:
+      name: Switch-on brightness
+      description: Brightness used when the on button is pressed
+      default: 75
       selector:
         number:
-          min: 0
-          max: 10
+          min: 1
+          max: 100
           step: 1
+          unit_of_measurement: "%"
           mode: slider
-    delay_ms:
-      name: Delay
-      description: 'Delay after each brightness change during dimming (in ms, default: 200)'
-      default: 200
+
+    switch_on_color_temp:
+      name: Switch-on color temperature
+      description: Default white tone used when switching the light on
+      default: 2700
       selector:
-        number:
-          min: 50
-          max: 1000
-          step: 50
-          mode: slider
-    transition_speed:
-      name: Transition Speed
-      description: >-
-        Set this to the same value as Delay to get a smooth dimming effect (in ms,
-        default: 200)
-      default: 200
-      selector:
-        number:
-          min: 0
-          max: 1000
-          step: 50
-          mode: slider
-    minimal_brightness:
-      name: Minimal Brightness
-      description: >-
-        Dimming down stops at this value. Dimming up while the light is off
-        will turn on the light at this value. The range is from 0 (off)
-        to 255 (maximum brightness). Default: 15
+        color_temp:
+          unit: kelvin
+          min: 2000
+          max: 6500
+
+    minimum_brightness:
+      name: Minimum dimmed brightness
+      description: Lowest brightness reached by holding the dim-down button
       default: 15
       selector:
         number:
-          min: 0
-          max: 255
-          step: 5
+          min: 1
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
           mode: slider
+          
+    dim_step_pct:
+      name: Dimming step
+      description: Brightness change on each dimming step
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 20
+          step: 1
+          unit_of_measurement: "%"
+          mode: slider
+
+    dim_interval_ms:
+      name: Dimming interval
+      description: Time between brightness steps while holding a dim button
+      default: 200
+      selector:
+        number:
+          min: 100
+          max: 1000
+          step: 50
+          unit_of_measurement: ms
+          mode: slider
+
 mode: restart
-trigger:
-  - device_id: !input paulmann_switch
-    domain: zha
-    platform: device
-    type: remote_button_short_press
-    subtype: button_1
-    id: btn1_press
-  - device_id: !input paulmann_switch
-    domain: zha
-    platform: device
-    type: remote_button_short_press
-    subtype: button_2
-    id: btn2_press
-  - device_id: !input paulmann_switch
-    domain: zha
-    platform: device
-    type: remote_button_short_press
-    subtype: button_3
-    id: btn3_press
-  - device_id: !input paulmann_switch
-    domain: zha
-    platform: device
-    type: remote_button_short_press
-    subtype: button_4
-    id: btn4_press
-  - device_id: !input paulmann_switch
-    domain: zha
-    platform: device
-    type: remote_button_long_press
-    subtype: button_1
-    id: btn1_longpress
-  - device_id: !input paulmann_switch
-    domain: zha
-    platform: device
-    type: remote_button_long_press
-    subtype: button_2
-    id: btn2_longpress
-  - device_id: !input paulmann_switch
-    domain: zha
-    platform: device
-    type: remote_button_long_press
-    subtype: button_3
-    id: btn3_longpress
-  - device_id: !input paulmann_switch
-    domain: zha
-    platform: device
-    type: remote_button_long_press
-    subtype: button_4
-    id: btn4_longpress
-  - device_id: !input paulmann_switch
-    domain: zha
-    platform: device
-    type: remote_button_long_release
-    subtype: button_1
-    id: btn12_release
-  - device_id: !input paulmann_switch
-    domain: zha
-    platform: device
-    type: remote_button_long_release
-    subtype: button_3
-    id: btn34_release
-action:
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: zha_event
+    event_data:
+      device_id: !input switch
+      command: "on"
+    id: "on"
+
+  - trigger: event
+    event_type: zha_event
+    event_data:
+      device_id: !input switch
+      command: "off"
+    id: "off"
+
+  - trigger: event
+    event_type: zha_event
+    event_data:
+      device_id: !input switch
+      command: "move_with_on_off"
+    id: "dim_up"
+
+  - trigger: event
+    event_type: zha_event
+    event_data:
+      device_id: !input switch
+      command: "move"
+    id: "dim_down"
+
+actions:
   - variables:
-      helper_brightness_step_pos: !input brightness_step_percent
-      helper_brightness_step_neg: '{{ helper_brightness_step_pos |int * -1 }}'
-      helper_transition_speed_ms: !input transition_speed
-      helper_transition_speed: '{{ helper_transition_speed_ms |int / 1000 }}'
-      helper_delay_ms: !input delay_ms
+      target_light: !input light
+      helper_transition_speed_ms: !input dim_interval_ms
+      helper_transition_speed: "{{ helper_transition_speed_ms | float / 1000 }}"
   - choose:
       - conditions:
           - condition: trigger
-            id:
-              - btn1_press
+            id: "on"
         sequence:
-          - service: light.turn_on
+          - action: light.turn_on
             target:
-              entity_id: !input light_left
+              entity_id: !input light
+            data:
+              brightness_pct: !input switch_on_brightness
+              color_temp_kelvin: !input switch_on_color_temp
+              transition: '{{ helper_transition_speed }}'
+
       - conditions:
           - condition: trigger
-            id:
-              - btn2_press
+            id: "off"
         sequence:
-          - service: light.turn_off
+          - action: light.turn_off
             target:
-              entity_id: !input light_left
+              entity_id: !input light
+            data:
+              transition: '{{ helper_transition_speed }}'
+
       - conditions:
           - condition: trigger
-            id:
-              - btn3_press
-        sequence:
-          - service: light.turn_on
-            target:
-              entity_id: !input light_right
-      - conditions:
-          - condition: trigger
-            id:
-              - btn4_press
-        sequence:
-          - service: light.turn_off
-            target:
-              entity_id: !input light_right
-      - conditions:
-          - condition: trigger
-            id:
-              - btn1_longpress
-        sequence:
-          - if:
-              - condition: state
-                entity_id: !input light_left
-                state: 'off'
-            then:
-              - service: light.turn_on
-                target:
-                  entity_id: !input light_left
-                data:
-                  brightness: !input minimal_brightness
-              - delay:
-                  hours: 0
-                  minutes: 0
-                  seconds: 0
-                  milliseconds: '{{ helper_delay_ms }}'
-          - repeat:
-              sequence:
-                - service: light.turn_on
-                  target:
-                    entity_id: !input light_left
-                  data:
-                    brightness_step_pct: '{{ helper_brightness_step_pos }}'
-                    transition: '{{ helper_transition_speed }}'
-                - delay:
-                    hours: 0
-                    minutes: 0
-                    seconds: 0
-                    milliseconds: '{{ helper_delay_ms }}'
-              while:
-                - condition: numeric_state
-                  entity_id: !input light_left
-                  attribute: brightness
-                  below: 255
-                - condition: trigger
-                  id:
-                    - btn1_longpress
-      - conditions:
-          - condition: trigger
-            id:
-              - btn2_longpress
+            id: "dim_up"
         sequence:
           - repeat:
               sequence:
-                - service: light.turn_on
+                - action: light.turn_on
                   target:
-                    entity_id: !input light_left
+                    entity_id: !input light
                   data:
-                    brightness_step_pct: '{{ helper_brightness_step_neg }}'
+                    brightness_step_pct: !input dim_step_pct
                     transition: '{{ helper_transition_speed }}'
-                - delay:
-                    hours: 0
-                    minutes: 0
-                    seconds: 0
-                    milliseconds: '{{ helper_delay_ms }}'
-              while:
-                - condition: numeric_state
-                  entity_id: !input light_left
-                  attribute: brightness
-                  above: !input minimal_brightness
-                - condition: trigger
-                  id:
-                    - btn2_longpress
+                - wait_for_trigger:
+                    - trigger: event
+                      event_type: zha_event
+                      event_data:
+                        device_id: !input switch
+                        command: "stop_with_on_off"
+                  timeout:
+                    milliseconds: !input dim_interval_ms
+                  continue_on_timeout: true
+              until:
+                - condition: template
+                  value_template: "{{ wait.completed }}"
+
       - conditions:
           - condition: trigger
-            id:
-              - btn3_longpress
+            id: "dim_down"
         sequence:
-          - if:
-              - condition: state
-                entity_id: !input light_right
-                state: 'off'
-            then:
-              - service: light.turn_on
-                target:
-                  entity_id: !input light_right
-                data:
-                  brightness: !input minimal_brightness
-              - delay:
-                  hours: 0
-                  minutes: 0
-                  seconds: 0
-                  milliseconds: '{{ helper_delay_ms }}'
+          - variables:
+              target_light: !input light
+              min_brightness: !input minimum_brightness
+              dim_step: !input dim_step_pct
           - repeat:
               sequence:
-                - service: light.turn_on
-                  data:
-                    brightness_step_pct: '{{ helper_brightness_step_pos }}'
-                    transition: '{{ helper_transition_speed }}'
+                - action: light.turn_on
                   target:
-                    entity_id: !input light_right
-                - delay:
-                    hours: 0
-                    minutes: 0
-                    seconds: 0
-                    milliseconds: '{{ helper_delay_ms }}'
-              while:
-                - condition: numeric_state
-                  entity_id: !input light_right
-                  attribute: brightness
-                  below: 255
-                - condition: trigger
-                  id:
-                    - btn3_longpress
-      - conditions:
-          - condition: trigger
-            id:
-              - btn4_longpress
-        sequence:
-          - repeat:
-              sequence:
-                - service: light.turn_on
-                  target:
-                    entity_id: !input light_right
+                    entity_id: !input light
                   data:
-                    brightness_step_pct: '{{ helper_brightness_step_neg }}'
+                    brightness_pct: >
+                      {{ [min_brightness | float(15),
+                          ((state_attr(target_light, 'brightness') | int(255)
+                          / 255 * 100) - (dim_step | float(5)))]
+                         | max | round(0) | int }}
                     transition: '{{ helper_transition_speed }}'
-                - delay:
-                    hours: 0
-                    minutes: 0
-                    seconds: 0
-                    milliseconds: '{{ helper_delay_ms }}'
-              while:
-                - condition: numeric_state
-                  entity_id: !input light_right
-                  attribute: brightness
-                  above: !input minimal_brightness
-                - condition: trigger
-                  id:
-                    - btn4_longpress
+                - wait_for_trigger:
+                    - trigger: event
+                      event_type: zha_event
+                      event_data:
+                        device_id: !input switch
+                        command: "stop"
+                  timeout:
+                    milliseconds: !input dim_interval_ms
+                  continue_on_timeout: true
+              until:
+                - condition: template
+                  value_template: "{{ wait.completed }}"
